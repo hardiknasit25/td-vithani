@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  AlertCircle,
   Briefcase,
   Check,
   CheckCircle2,
@@ -11,7 +12,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
+import {
+  buildMailtoUrl,
+  generateClientReference,
+  submitToGoogleSheet,
+} from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +41,9 @@ export function InvestorSection() {
     referenceId: string;
     summary: string;
     mailtoHref: string;
+    mode: "sheets" | "email_fallback";
   } | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
 
   const form = useForm<InvestorFormValues>({
@@ -51,7 +58,8 @@ export function InvestorSection() {
     },
   });
 
-  const onSubmit = (values: InvestorFormValues) => {
+  const onSubmit = async (values: InvestorFormValues) => {
+    setError(null);
     const referenceId = generateClientReference("TDV-INV");
     const summary = [
       `Reference: ${referenceId}`,
@@ -69,8 +77,27 @@ export function InvestorSection() {
       summary
     );
 
-    setResult({ referenceId, summary, mailtoHref });
-    form.reset();
+    try {
+      const sheetRes = await submitToGoogleSheet(
+        data.companySettings.integrations?.googleSheetWebAppUrl,
+        {
+          formType: "investor_enquiry",
+          referenceId,
+          submittedAt: new Date().toISOString(),
+          fullName: values.fullName,
+          firmName: values.firmName,
+          email: values.email,
+          phone: values.phone || "",
+          enquiryFocus: values.enquiryFocus,
+          message: values.message,
+        }
+      );
+
+      setResult({ referenceId, summary, mailtoHref, mode: sheetRes.mode });
+      form.reset();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
   const handleCopy = async () => {
@@ -171,14 +198,14 @@ export function InvestorSection() {
                     </div>
                     <Badge variant="bronze">Reference: {result.referenceId}</Badge>
                     <h3 className="font-serif text-2xl font-semibold text-espresso">
-                      Investor Enquiry Prepared
+                      {result.mode === "sheets"
+                        ? "Investor Enquiry Submitted"
+                        : "Investor Enquiry Prepared"}
                     </h3>
                     <p className="text-sm text-taupe">
-                      Send directly via email to{" "}
-                      <span className="font-medium text-espresso">
-                        {data.companySettings.contact.investorEmail}
-                      </span>{" "}
-                      or copy the brief below.
+                      {result.mode === "sheets"
+                        ? "Thank you for reaching out. Your enquiry has been recorded for our corporate relations desk."
+                        : `Send directly via email to ${data.companySettings.contact.investorEmail}, or copy the brief below.`}
                     </p>
                     <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed">
                       {result.summary}
@@ -302,9 +329,22 @@ export function InvestorSection() {
                       )}
                     </div>
 
-                    <Button type="submit" size="lg">
+                    {error && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{error}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={form.formState.isSubmitting}
+                    >
                       <Send className="h-4 w-4" />
-                      Prepare Investor Enquiry
+                      {form.formState.isSubmitting
+                        ? "Submitting..."
+                        : "Submit Investor Enquiry"}
                     </Button>
                   </form>
                 )}

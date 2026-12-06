@@ -39,6 +39,9 @@ export interface CompanySettings {
     facebook: string;
     linkedin: string;
   };
+  integrations?: {
+    googleSheetWebAppUrl: string;
+  };
 }
 
 export interface Brand {

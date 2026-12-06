@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
@@ -13,7 +14,11 @@ import {
   Send,
 } from "lucide-react";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
+import {
+  buildMailtoUrl,
+  generateClientReference,
+  submitToGoogleSheet,
+} from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,11 +50,13 @@ export function ContactSection() {
   const { data } = useSiteData();
   const { contact } = data.companySettings;
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<{
     referenceId: string;
     targetEmail: string;
     summary: string;
     mailtoHref: string;
+    mode: "sheets" | "email_fallback";
   } | null>(null);
 
   const form = useForm<ContactFormValues>({
@@ -86,7 +93,8 @@ export function ContactSection() {
     return contact.generalEmail;
   };
 
-  const onSubmit = (values: ContactFormValues) => {
+  const onSubmit = async (values: ContactFormValues) => {
+    setError(null);
     const referenceId = generateClientReference("TDV-CON");
     const targetEmail = resolveRecipient(values.category);
     const summary = [
@@ -105,8 +113,33 @@ export function ContactSection() {
       summary
     );
 
-    setResult({ referenceId, targetEmail, summary, mailtoHref });
-    form.reset();
+    try {
+      const sheetRes = await submitToGoogleSheet(
+        data.companySettings.integrations?.googleSheetWebAppUrl,
+        {
+          formType: "contact_enquiry",
+          referenceId,
+          submittedAt: new Date().toISOString(),
+          fullName: values.fullName,
+          email: values.email,
+          phone: values.phone || "",
+          category: values.category,
+          organization: values.organization || "",
+          message: values.message,
+        }
+      );
+
+      setResult({
+        referenceId,
+        targetEmail,
+        summary,
+        mailtoHref,
+        mode: sheetRes.mode,
+      });
+      form.reset();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
   return (
@@ -233,14 +266,14 @@ export function ContactSection() {
                       Reference: {result.referenceId}
                     </Badge>
                     <h3 className="font-serif text-2xl font-semibold text-espresso">
-                      Message Prepared
+                      {result.mode === "sheets"
+                        ? "Message Submitted"
+                        : "Message Prepared"}
                     </h3>
                     <p className="text-sm text-taupe">
-                      Send directly via email to{" "}
-                      <span className="font-medium text-espresso">
-                        {result.targetEmail}
-                      </span>{" "}
-                      or copy your message below.
+                      {result.mode === "sheets"
+                        ? "Thank you for contacting TD Vithani. Your enquiry has been recorded."
+                        : `Send directly via email to ${result.targetEmail}, or copy your message below.`}
                     </p>
                     <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed">
                       {result.summary}
@@ -363,9 +396,22 @@ export function ContactSection() {
                       )}
                     </div>
 
-                    <Button type="submit" size="lg">
+                    {error && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{error}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={form.formState.isSubmitting}
+                    >
                       <Send className="h-4 w-4" />
-                      Prepare Message
+                      {form.formState.isSubmitting
+                        ? "Sending..."
+                        : "Send Message"}
                     </Button>
                   </form>
                 )}

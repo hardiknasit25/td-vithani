@@ -20,8 +20,9 @@
 - `/contact-us` — Corporate Contact Directory & Categorized Enquiry Form
 - `/privacy-policy`, `/terms-and-conditions`, `/seller-terms`, `/cookie-policy`
 
-## Customizing Content
-Edit **`src/config/company.ts`** to update your legal entity details, emails, phone/address, brands, products, marketplaces, and news posts.
+## Customizing Content & Google Sheets Forms
+- Edit **`src/config/company.ts`** to update your legal entity details, emails, phone/address, brands, products, marketplaces, and news posts.
+- **Save Form Submissions to Google Sheets:** Follow **[GOOGLE_SHEETS_SETUP.md](./GOOGLE_SHEETS_SETUP.md)** and set `VITE_GOOGLE_SHEETS_WEBHOOK_URL` in Vercel Environment Variables (or paste it in `src/config/company.ts`). Without a webhook URL, forms gracefully fall back to client-side `mailto:` + Copy Summary.
 
 ## Deploying on Vercel
 This repo includes **`vercel.json`** with SPA fallback rewrites so every route works on direct refresh.
@@ -31,7 +32,8 @@ This repo includes **`vercel.json`** with SPA fallback rewrites so every route w
    - **Framework Preset:** `Vite`
    - **Build Command:** `npm run build`
    - **Output Directory:** `dist`
-3. Click **Deploy**.
+3. *(Optional)* Add `VITE_GOOGLE_SHEETS_WEBHOOK_URL` under **Environment Variables** to save all form entries straight into Google Sheets.
+4. Click **Deploy**.
 
 ## Local Development
 

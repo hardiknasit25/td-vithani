@@ -2,10 +2,21 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check, CheckCircle2, Copy, Handshake, Send } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Handshake,
+  Send,
+} from "lucide-react";
 import { PARTNER_TYPES } from "@/config/company";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
+import {
+  buildMailtoUrl,
+  generateClientReference,
+  submitToGoogleSheet,
+} from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,7 +42,9 @@ export function PartnerSection() {
     referenceId: string;
     summary: string;
     mailtoHref: string;
+    mode: "sheets" | "email_fallback";
   } | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
 
   const form = useForm<PartnerFormValues>({
@@ -47,7 +60,8 @@ export function PartnerSection() {
     },
   });
 
-  const onSubmit = (values: PartnerFormValues) => {
+  const onSubmit = async (values: PartnerFormValues) => {
+    setError(null);
     const referenceId = generateClientReference("TDV-BIZ");
     const summary = [
       `Reference: ${referenceId}`,
@@ -66,8 +80,28 @@ export function PartnerSection() {
       summary
     );
 
-    setResult({ referenceId, summary, mailtoHref });
-    form.reset();
+    try {
+      const sheetRes = await submitToGoogleSheet(
+        data.companySettings.integrations?.googleSheetWebAppUrl,
+        {
+          formType: "business_partnership",
+          referenceId,
+          submittedAt: new Date().toISOString(),
+          fullName: values.fullName,
+          companyName: values.companyName,
+          email: values.email,
+          phone: values.phone || "",
+          partnerType: values.partnerType,
+          cityRegion: values.cityRegion || "",
+          message: values.message,
+        }
+      );
+
+      setResult({ referenceId, summary, mailtoHref, mode: sheetRes.mode });
+      form.reset();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
   const handleCopy = async () => {
@@ -131,14 +165,14 @@ export function PartnerSection() {
                     </div>
                     <Badge variant="bronze">Reference: {result.referenceId}</Badge>
                     <h3 className="font-serif text-2xl font-semibold text-espresso">
-                      Partnership Enquiry Prepared
+                      {result.mode === "sheets"
+                        ? "Partnership Enquiry Submitted"
+                        : "Partnership Enquiry Prepared"}
                     </h3>
                     <p className="text-sm text-taupe">
-                      Send this directly via email to{" "}
-                      <span className="font-medium text-espresso">
-                        {data.companySettings.contact.partnershipEmail}
-                      </span>{" "}
-                      or copy the brief below.
+                      {result.mode === "sheets"
+                        ? "Your partnership enquiry has been recorded and forwarded to our business team."
+                        : `Send this directly via email to ${data.companySettings.contact.partnershipEmail}, or copy the brief below.`}
                     </p>
                     <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed">
                       {result.summary}
@@ -272,9 +306,22 @@ export function PartnerSection() {
                       )}
                     </div>
 
-                    <Button type="submit" size="lg">
+                    {error && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{error}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={form.formState.isSubmitting}
+                    >
                       <Send className="h-4 w-4" />
-                      Prepare Partnership Enquiry
+                      {form.formState.isSubmitting
+                        ? "Submitting..."
+                        : "Submit Partnership Enquiry"}
                     </Button>
                   </form>
                 )}

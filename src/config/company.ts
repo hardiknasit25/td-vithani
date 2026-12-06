@@ -34,6 +34,12 @@ export const companyConfig: CompanySettings = {
     facebook: "",
     linkedin: "",
   },
+  integrations: {
+    // Paste your deployed Google Apps Script Web App URL here, OR set
+    // VITE_GOOGLE_SHEETS_WEBHOOK_URL in Vercel Environment Variables.
+    googleSheetWebAppUrl:
+      import.meta.env.VITE_GOOGLE_SHEETS_WEBHOOK_URL || "",
+  },
 };
 
 export const SELLER_CATEGORIES = [

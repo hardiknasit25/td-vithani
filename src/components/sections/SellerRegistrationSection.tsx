@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -21,7 +22,11 @@ import {
   SELLING_CHANNEL_OPTIONS,
 } from "@/config/company";
 import { useSiteData } from "@/context/SiteDataContext";
-import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
+import {
+  buildMailtoUrl,
+  generateClientReference,
+  submitToGoogleSheet,
+} from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -112,7 +117,9 @@ export function SellerRegistrationSection({
     applicationRef: string;
     summary: string;
     mailtoHref: string;
+    mode: "sheets" | "email_fallback";
   } | null>(null);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
 
   const form = useForm<SellerFormValues>({
@@ -176,7 +183,8 @@ export function SellerRegistrationSection({
     setValue(field, next, { shouldDirty: true });
   };
 
-  const onSubmit = (values: SellerFormValues) => {
+  const onSubmit = async (values: SellerFormValues) => {
+    setSubmitError(null);
     const applicationRef = generateClientReference("TDV-SEL");
     const summary = [
       `Application Reference: ${applicationRef}`,
@@ -207,8 +215,48 @@ export function SellerRegistrationSection({
       summary
     );
 
-    setSubmitResult({ applicationRef, summary, mailtoHref });
-    form.reset();
+    try {
+      const sheetRes = await submitToGoogleSheet(
+        data.companySettings.integrations?.googleSheetWebAppUrl,
+        {
+          formType: "seller_application",
+          referenceId: applicationRef,
+          submittedAt: new Date().toISOString(),
+          fullName: values.fullName,
+          email: values.email,
+          mobileNumber: values.mobileNumber,
+          whatsappNumber: values.whatsappNumber || "",
+          city: values.city,
+          state: values.state,
+          country: values.country,
+          sellerType: values.sellerType,
+          businessName: values.businessName || "",
+          gstNumber: values.gstNumber || "",
+          businessAddress: values.businessAddress || "",
+          existingWebsite: values.existingWebsite || "",
+          socialProfile: values.socialProfile || "",
+          currentlySells: values.currentlySells ? "Yes" : "No",
+          currentSellingChannels: values.currentSellingChannels.join(", "),
+          interestedCategories: values.interestedCategories.join(", "),
+          estimatedMonthlyCapacity: values.estimatedMonthlyCapacity || "",
+          preferredSellingChannels: values.preferredSellingChannels.join(", "),
+          interestedBrands: values.interestedBrands.join(", "),
+          interestedProducts: values.interestedProducts || "",
+          partnershipType: values.partnershipType,
+          additionalMessage: values.additionalMessage || "",
+        }
+      );
+
+      setSubmitResult({
+        applicationRef,
+        summary,
+        mailtoHref,
+        mode: sheetRes.mode,
+      });
+      form.reset();
+    } catch (err) {
+      setSubmitError((err as Error).message);
+    }
   };
 
   const handleCopySummary = async () => {
@@ -368,15 +416,14 @@ export function SellerRegistrationSection({
                     Application Reference: {submitResult.applicationRef}
                   </Badge>
                   <h3 className="font-serif text-3xl font-semibold text-espresso">
-                    Seller Application Ready to Send
+                    {submitResult.mode === "sheets"
+                      ? "Seller Application Submitted"
+                      : "Seller Application Ready to Send"}
                   </h3>
                   <p className="text-sm sm:text-base text-taupe leading-relaxed">
-                    Click <strong>Send via Email App</strong> below to dispatch
-                    your application directly to{" "}
-                    <span className="font-medium text-espresso">
-                      {data.companySettings.contact.sellerEmail}
-                    </span>
-                    , or copy the structured summary to share via WhatsApp/email.
+                    {submitResult.mode === "sheets"
+                      ? "Your seller application has been recorded for review by the TD Vithani team. Please save your reference ID."
+                      : `Click Send via Email App below to send your application to ${data.companySettings.contact.sellerEmail}, or copy the structured summary.`}
                   </p>
                 </div>
 
@@ -905,10 +952,19 @@ export function SellerRegistrationSection({
                   )}
                 </div>
 
+                {submitError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-4 flex items-start gap-2.5 text-sm text-red-800">
+                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
                 <div className="pt-2 flex justify-end">
                   <Button type="submit" size="lg" disabled={isSubmitting}>
                     <Send className="h-4 w-4" />
-                    Prepare Seller Application
+                    {isSubmitting
+                      ? "Submitting Application..."
+                      : "Submit Seller Application"}
                   </Button>
                 </div>
               </form>
