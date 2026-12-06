@@ -16,7 +16,6 @@ import { InvestorSection } from "@/components/sections/InvestorSection";
 import { NewsSection } from "@/components/sections/NewsSection";
 import { NewsDetailPage } from "@/routes/NewsDetailPage";
 import { ContactSection } from "@/components/sections/ContactSection";
-import { AdminDashboardPage } from "@/routes/AdminDashboardPage";
 import {
   CookiePolicyPage,
   NotFoundPage,
@@ -89,8 +88,6 @@ export function App() {
               />
               <Route path="/seller-terms" element={<SellerTermsPage />} />
               <Route path="/cookie-policy" element={<CookiePolicyPage />} />
-              <Route path="/admin" element={<AdminDashboardPage />} />
-              <Route path="/admin/sellers" element={<AdminDashboardPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </PageLayout>

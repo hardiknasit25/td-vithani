@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Lock, Sparkles } from "lucide-react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 import { useSiteData } from "@/context/SiteDataContext";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -147,7 +147,7 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Marketplaces & Admin */}
+          {/* Marketplaces */}
           <div className="md:col-span-3 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-widest text-champagne">
               Where to Buy
@@ -165,16 +165,6 @@ export function Footer() {
                   <ArrowUpRight className="h-3 w-3" />
                 </a>
               ))}
-            </div>
-
-            <div className="pt-4">
-              <Link
-                to="/admin"
-                className="inline-flex items-center gap-1.5 text-xs text-ivory/55 hover:text-champagne transition-colors"
-              >
-                <Lock className="h-3 w-3" />
-                Admin Portal
-              </Link>
             </div>
           </div>
         </div>

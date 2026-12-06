@@ -161,7 +161,7 @@ export function AboutSection({ compact = false }: { compact?: boolean }) {
             <Card className="bg-white/90 border-border-warm">
               <CardContent className="p-6 sm:p-8">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-bronze mb-5">
-                  Corporate Information (Configurable via Admin Settings)
+                  Corporate Information (Configurable via src/config/company.ts)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   <div>

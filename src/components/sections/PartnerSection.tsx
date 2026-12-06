@@ -2,9 +2,10 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, CheckCircle2, Handshake, Send } from "lucide-react";
+import { Check, CheckCircle2, Copy, Handshake, Send } from "lucide-react";
 import { PARTNER_TYPES } from "@/config/company";
-import { apiRequest } from "@/lib/api";
+import { useSiteData } from "@/context/SiteDataContext";
+import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,8 +26,13 @@ const partnerSchema = z.object({
 type PartnerFormValues = z.infer<typeof partnerSchema>;
 
 export function PartnerSection() {
-  const [referenceId, setReferenceId] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const { data } = useSiteData();
+  const [result, setResult] = React.useState<{
+    referenceId: string;
+    summary: string;
+    mailtoHref: string;
+  } | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
   const form = useForm<PartnerFormValues>({
     resolver: zodResolver(partnerSchema),
@@ -41,20 +47,37 @@ export function PartnerSection() {
     },
   });
 
-  const onSubmit = async (values: PartnerFormValues) => {
-    setError(null);
+  const onSubmit = (values: PartnerFormValues) => {
+    const referenceId = generateClientReference("TDV-BIZ");
+    const summary = [
+      `Reference: ${referenceId}`,
+      `Partnership Category: ${values.partnerType}`,
+      `Name: ${values.fullName}`,
+      `Company: ${values.companyName}`,
+      `Email: ${values.email}`,
+      `Phone: ${values.phone || "N/A"}`,
+      `Region: ${values.cityRegion || "N/A"}`,
+      `Message: ${values.message}`,
+    ].join("\n");
+
+    const mailtoHref = buildMailtoUrl(
+      data.companySettings.contact.partnershipEmail,
+      `[TD Vithani Partnership] ${referenceId} — ${values.companyName}`,
+      summary
+    );
+
+    setResult({ referenceId, summary, mailtoHref });
+    form.reset();
+  };
+
+  const handleCopy = async () => {
+    if (!result) return;
     try {
-      const res = await apiRequest<{ referenceId: string }>(
-        "/api/enquiries/business",
-        {
-          method: "POST",
-          body: JSON.stringify(values),
-        }
-      );
-      setReferenceId(res.referenceId);
-      form.reset();
-    } catch (err) {
-      setError((err as Error).message);
+      await navigator.clipboard.writeText(result.summary);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore if clipboard blocked
     }
   };
 
@@ -65,7 +88,7 @@ export function PartnerSection() {
           <div className="max-w-3xl space-y-4">
             <Badge variant="bronze">
               <Handshake className="h-3.5 w-3.5" />
-              Wholesale, Distribution & Corporate Alliances
+              Wholesale, Distribution &amp; Corporate Alliances
             </Badge>
             <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-espresso leading-tight">
               Business Partnerships
@@ -101,25 +124,44 @@ export function PartnerSection() {
           <div className="lg:col-span-7">
             <Card className="bg-white border-border-warm shadow-md">
               <CardContent className="p-6 sm:p-9">
-                {referenceId ? (
-                  <div className="py-8 space-y-4">
+                {result ? (
+                  <div className="py-6 space-y-4">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
-                    <Badge variant="bronze">Reference: {referenceId}</Badge>
+                    <Badge variant="bronze">Reference: {result.referenceId}</Badge>
                     <h3 className="font-serif text-2xl font-semibold text-espresso">
-                      Business Partnership Enquiry Submitted
+                      Partnership Enquiry Prepared
                     </h3>
                     <p className="text-sm text-taupe">
-                      Our business development team has received your enquiry
-                      and will reach out to discuss partnership requirements.
+                      Send this directly via email to{" "}
+                      <span className="font-medium text-espresso">
+                        {data.companySettings.contact.partnershipEmail}
+                      </span>{" "}
+                      or copy the brief below.
                     </p>
-                    <Button
-                      variant="outline"
-                      onClick={() => setReferenceId(null)}
-                    >
-                      Send Another Enquiry
-                    </Button>
+                    <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed">
+                      {result.summary}
+                    </pre>
+                    <div className="flex flex-wrap gap-3">
+                      <Button asChild>
+                        <a href={result.mailtoHref}>
+                          <Send className="h-4 w-4" />
+                          Send via Email App
+                        </a>
+                      </Button>
+                      <Button variant="outline" onClick={handleCopy}>
+                        {copied ? (
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                        {copied ? "Copied" : "Copy Brief"}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setResult(null)}>
+                        Send Another Enquiry
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <form
@@ -127,7 +169,7 @@ export function PartnerSection() {
                     className="space-y-5"
                   >
                     <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-espresso">
-                      Distribution & Wholesale Enquiry Form
+                      Distribution &amp; Wholesale Enquiry Form
                     </h3>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -193,7 +235,7 @@ export function PartnerSection() {
                         </label>
                         <select
                           {...form.register("partnerType")}
-                          className="flex h-11 w-full rounded-xl border border-border-warm bg-white px-3.5 text-sm text-espresso"
+                          className="flex w-full rounded-xl border border-border-warm bg-white px-3.5 py-2.5 text-sm leading-6 text-espresso"
                         >
                           <option>Distributor</option>
                           <option>Wholesale Partner</option>
@@ -230,22 +272,9 @@ export function PartnerSection() {
                       )}
                     </div>
 
-                    {error && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>{error}</span>
-                      </div>
-                    )}
-
-                    <Button
-                      type="submit"
-                      size="lg"
-                      disabled={form.formState.isSubmitting}
-                    >
+                    <Button type="submit" size="lg">
                       <Send className="h-4 w-4" />
-                      {form.formState.isSubmitting
-                        ? "Submitting..."
-                        : "Submit Partnership Enquiry"}
+                      Prepare Partnership Enquiry
                     </Button>
                   </form>
                 )}

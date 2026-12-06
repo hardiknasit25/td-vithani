@@ -1,21 +1,21 @@
 import type { CompanySettings, PublicBootstrapData } from "@/types/site";
 
 /**
- * Central Corporate Configuration (Section 10)
+ * Central Corporate, Brand, Product & Marketplace Configuration
  * ---------------------------------------------------------------------------
- * Update verified corporate details here or via the Admin Dashboard (/admin).
- * Unverified metrics, certifications, or revenue figures are intentionally omitted.
+ * Update all verified company details, brands, products, marketplaces, and
+ * contact emails in this file. Unverified metrics or certifications are omitted.
  */
 export const companyConfig: CompanySettings = {
   company: {
     name: "TD Vithani",
-    legalName: "TD Vithani (Update Legal Entity Name in Admin Settings)",
+    legalName: "TD Vithani (Update in src/config/company.ts)",
     tagline: "Building Brands. Creating Value. Growing Together.",
     positioning: "One Company. Multiple Brands. Endless Opportunities.",
     description:
       "TD Vithani is a consumer products company focused on building brands, developing quality products in Beauty, Cosmetics, Skincare and Personal Care, and expanding opportunities through a growing network of sellers and digital marketplaces.",
-    foundedYear: "Configure in Admin Settings",
-    headquarters: "Configure Headquarters in Admin Settings",
+    foundedYear: "Update in company.ts",
+    headquarters: "Update in company.ts",
     industries: ["Beauty", "Cosmetics", "Skincare", "Personal Care"],
   },
   contact: {
@@ -23,9 +23,9 @@ export const companyConfig: CompanySettings = {
     sellerEmail: "sellers@tdvithani.com",
     partnershipEmail: "partnerships@tdvithani.com",
     investorEmail: "investors@tdvithani.com",
-    phone: "Configure Phone in Admin Settings",
+    phone: "Update Phone in company.ts",
     whatsapp: "",
-    address: "Configure Registered Corporate Address in Admin Settings",
+    address: "Update Corporate Address in company.ts",
     operatingHours: "Mon – Sat · Business Hours",
   },
   links: {
@@ -81,7 +81,7 @@ export const PARTNER_TYPES = [
   },
 ] as const;
 
-export const fallbackBootstrapData: PublicBootstrapData = {
+export const siteBootstrapData: PublicBootstrapData = {
   companySettings: companyConfig,
   brands: [
     {

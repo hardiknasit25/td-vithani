@@ -5,9 +5,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
 import {
-  AlertCircle,
+  Check,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Layers,
   MessageSquare,
   Send,
@@ -20,7 +21,7 @@ import {
   SELLING_CHANNEL_OPTIONS,
 } from "@/config/company";
 import { useSiteData } from "@/context/SiteDataContext";
-import { apiRequest } from "@/lib/api";
+import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -109,10 +110,10 @@ export function SellerRegistrationSection({
   const { data } = useSiteData();
   const [submitResult, setSubmitResult] = React.useState<{
     applicationRef: string;
-    status: string;
-    message: string;
+    summary: string;
+    mailtoHref: string;
   } | null>(null);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
   const form = useForm<SellerFormValues>({
     resolver: zodResolver(sellerFormSchema),
@@ -175,21 +176,49 @@ export function SellerRegistrationSection({
     setValue(field, next, { shouldDirty: true });
   };
 
-  const onSubmit = async (values: SellerFormValues) => {
-    setSubmitError(null);
+  const onSubmit = (values: SellerFormValues) => {
+    const applicationRef = generateClientReference("TDV-SEL");
+    const summary = [
+      `Application Reference: ${applicationRef}`,
+      `Seller Category: ${values.sellerType}`,
+      `Partnership Type: ${values.partnershipType}`,
+      `Full Name: ${values.fullName}`,
+      `Email: ${values.email}`,
+      `Mobile: ${values.mobileNumber}`,
+      `WhatsApp: ${values.whatsappNumber || "N/A"}`,
+      `Location: ${values.city}, ${values.state}, ${values.country}`,
+      `Business / Store Name: ${values.businessName || "Individual"}`,
+      `GST Number: ${values.gstNumber || "N/A"}`,
+      `Business Address: ${values.businessAddress || "N/A"}`,
+      `Website / Social: ${values.existingWebsite || values.socialProfile || "N/A"}`,
+      `Currently Sells: ${values.currentlySells ? "Yes" : "No"}`,
+      `Current Channels: ${values.currentSellingChannels.join(", ") || "None"}`,
+      `Interested Categories: ${values.interestedCategories.join(", ") || "All"}`,
+      `Preferred Channels: ${values.preferredSellingChannels.join(", ") || "Not specified"}`,
+      `Estimated Monthly Capacity: ${values.estimatedMonthlyCapacity || "N/A"}`,
+      `Interested Brands: ${values.interestedBrands.join(", ") || "All"}`,
+      `Interested Products: ${values.interestedProducts || "N/A"}`,
+      `Notes: ${values.additionalMessage || "N/A"}`,
+    ].join("\n");
+
+    const mailtoHref = buildMailtoUrl(
+      data.companySettings.contact.sellerEmail,
+      `[TD Vithani Seller Application] ${applicationRef} — ${values.fullName}`,
+      summary
+    );
+
+    setSubmitResult({ applicationRef, summary, mailtoHref });
+    form.reset();
+  };
+
+  const handleCopySummary = async () => {
+    if (!submitResult) return;
     try {
-      const response = await apiRequest<{
-        applicationRef: string;
-        status: string;
-        message: string;
-      }>("/api/sellers/apply", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
-      setSubmitResult(response);
-      form.reset();
-    } catch (err) {
-      setSubmitError((err as Error).message);
+      await navigator.clipboard.writeText(submitResult.summary);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore if clipboard blocked
     }
   };
 
@@ -312,13 +341,17 @@ export function SellerRegistrationSection({
           <ShieldAlert className="h-5 w-5 text-bronze mt-0.5 shrink-0" />
           <div className="text-xs sm:text-sm text-espresso space-y-1">
             <p className="font-semibold">
-              Open Application Policy & Review Notice
+              Open Application Policy &amp; Review Notice
             </p>
             <p className="text-taupe leading-relaxed">
-              Registration is open to individuals and businesses alike. However,
-              submitting this application does not automatically grant authorized
-              seller status. Every application is reviewed by TD Vithani
-              administrators (`pending` → review) before approval.
+              Registration is open to individuals and businesses alike.
+              Submitting this form prepares your structured seller application
+              to send directly to{" "}
+              <span className="font-medium text-espresso">
+                {data.companySettings.contact.sellerEmail}
+              </span>
+              . Applications are reviewed by TD Vithani before authorized seller
+              approval is granted.
             </p>
           </div>
         </div>
@@ -326,7 +359,7 @@ export function SellerRegistrationSection({
         <Card className="bg-white border-border-warm shadow-lg">
           <CardContent className="p-6 sm:p-10">
             {submitResult ? (
-              <div className="py-8 space-y-5">
+              <div className="py-6 space-y-5">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
@@ -335,25 +368,42 @@ export function SellerRegistrationSection({
                     Application Reference: {submitResult.applicationRef}
                   </Badge>
                   <h3 className="font-serif text-3xl font-semibold text-espresso">
-                    Seller Application Received
+                    Seller Application Ready to Send
                   </h3>
                   <p className="text-sm sm:text-base text-taupe leading-relaxed">
-                    {submitResult.message} Current review status:{" "}
-                    <span className="font-semibold uppercase text-espresso">
-                      {submitResult.status}
+                    Click <strong>Send via Email App</strong> below to dispatch
+                    your application directly to{" "}
+                    <span className="font-medium text-espresso">
+                      {data.companySettings.contact.sellerEmail}
                     </span>
-                    . Please keep your reference ID for follow-up communication.
+                    , or copy the structured summary to share via WhatsApp/email.
                   </p>
                 </div>
+
+                <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed max-h-64 overflow-y-auto">
+                  {submitResult.summary}
+                </pre>
+
                 <div className="flex flex-wrap gap-3 pt-2">
+                  <Button variant="default" asChild>
+                    <a href={submitResult.mailtoHref}>
+                      <Send className="h-4 w-4" />
+                      Send via Email App
+                    </a>
+                  </Button>
+                  <Button variant="outline" onClick={handleCopySummary}>
+                    {copied ? (
+                      <Check className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                    {copied ? "Copied Summary" : "Copy Summary"}
+                  </Button>
                   <Button
-                    variant="default"
+                    variant="ghost"
                     onClick={() => setSubmitResult(null)}
                   >
                     Submit Another Application
-                  </Button>
-                  <Button variant="outline" asChild>
-                    <Link to="/products">Browse Product Showcase</Link>
                   </Button>
                 </div>
               </div>
@@ -855,19 +905,10 @@ export function SellerRegistrationSection({
                   )}
                 </div>
 
-                {submitError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 p-4 flex items-start gap-2.5 text-sm text-red-800">
-                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                    <span>{submitError}</span>
-                  </div>
-                )}
-
                 <div className="pt-2 flex justify-end">
                   <Button type="submit" size="lg" disabled={isSubmitting}>
                     <Send className="h-4 w-4" />
-                    {isSubmitting
-                      ? "Submitting Application..."
-                      : "Submit Seller Application"}
+                    Prepare Seller Application
                   </Button>
                 </div>
               </form>

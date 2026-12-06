@@ -2,9 +2,16 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, Briefcase, CheckCircle2, Send, ShieldCheck } from "lucide-react";
+import {
+  Briefcase,
+  Check,
+  CheckCircle2,
+  Copy,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
 import { useSiteData } from "@/context/SiteDataContext";
-import { apiRequest } from "@/lib/api";
+import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,8 +32,12 @@ type InvestorFormValues = z.infer<typeof investorSchema>;
 
 export function InvestorSection() {
   const { data } = useSiteData();
-  const [referenceId, setReferenceId] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [result, setResult] = React.useState<{
+    referenceId: string;
+    summary: string;
+    mailtoHref: string;
+  } | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
   const form = useForm<InvestorFormValues>({
     resolver: zodResolver(investorSchema),
@@ -40,20 +51,36 @@ export function InvestorSection() {
     },
   });
 
-  const onSubmit = async (values: InvestorFormValues) => {
-    setError(null);
+  const onSubmit = (values: InvestorFormValues) => {
+    const referenceId = generateClientReference("TDV-INV");
+    const summary = [
+      `Reference: ${referenceId}`,
+      `Enquiry Focus: ${values.enquiryFocus}`,
+      `Name: ${values.fullName}`,
+      `Firm / Organization: ${values.firmName}`,
+      `Email: ${values.email}`,
+      `Phone: ${values.phone || "N/A"}`,
+      `Message: ${values.message}`,
+    ].join("\n");
+
+    const mailtoHref = buildMailtoUrl(
+      data.companySettings.contact.investorEmail,
+      `[TD Vithani Investor Relations] ${referenceId} — ${values.firmName}`,
+      summary
+    );
+
+    setResult({ referenceId, summary, mailtoHref });
+    form.reset();
+  };
+
+  const handleCopy = async () => {
+    if (!result) return;
     try {
-      const res = await apiRequest<{ referenceId: string }>(
-        "/api/enquiries/investor",
-        {
-          method: "POST",
-          body: JSON.stringify(values),
-        }
-      );
-      setReferenceId(res.referenceId);
-      form.reset();
-    } catch (err) {
-      setError((err as Error).message);
+      await navigator.clipboard.writeText(result.summary);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore if clipboard blocked
     }
   };
 
@@ -64,10 +91,10 @@ export function InvestorSection() {
           <div className="max-w-3xl space-y-4">
             <Badge variant="bronze">
               <Briefcase className="h-3.5 w-3.5" />
-              Investor & Corporate Relations
+              Investor &amp; Corporate Relations
             </Badge>
             <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-espresso">
-              Investor & Strategic Corporate Enquiries
+              Investor &amp; Strategic Corporate Enquiries
             </h1>
             <p className="text-base sm:text-lg text-taupe leading-relaxed">
               Dedicated communication channel for venture capital firms, angel
@@ -82,7 +109,7 @@ export function InvestorSection() {
             <Card className="bg-ivory-dark/55 border-border-warm">
               <CardContent className="p-6 space-y-4">
                 <h2 className="font-serif text-2xl font-semibold text-espresso">
-                  Corporate & Business Model Overview
+                  Corporate &amp; Business Model Overview
                 </h2>
                 <div className="space-y-3 text-sm text-taupe">
                   <div>
@@ -137,25 +164,44 @@ export function InvestorSection() {
           <div className="lg:col-span-7">
             <Card className="bg-white border-border-warm shadow-md">
               <CardContent className="p-6 sm:p-9">
-                {referenceId ? (
-                  <div className="py-8 space-y-4">
+                {result ? (
+                  <div className="py-6 space-y-4">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
-                    <Badge variant="bronze">Reference: {referenceId}</Badge>
+                    <Badge variant="bronze">Reference: {result.referenceId}</Badge>
                     <h3 className="font-serif text-2xl font-semibold text-espresso">
-                      Investor Enquiry Recorded
+                      Investor Enquiry Prepared
                     </h3>
                     <p className="text-sm text-taupe">
-                      Thank you for reaching out. Our corporate relations team
-                      will respond to your enquiry directly.
+                      Send directly via email to{" "}
+                      <span className="font-medium text-espresso">
+                        {data.companySettings.contact.investorEmail}
+                      </span>{" "}
+                      or copy the brief below.
                     </p>
-                    <Button
-                      variant="outline"
-                      onClick={() => setReferenceId(null)}
-                    >
-                      Submit Another Enquiry
-                    </Button>
+                    <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed">
+                      {result.summary}
+                    </pre>
+                    <div className="flex flex-wrap gap-3">
+                      <Button asChild>
+                        <a href={result.mailtoHref}>
+                          <Send className="h-4 w-4" />
+                          Send via Email App
+                        </a>
+                      </Button>
+                      <Button variant="outline" onClick={handleCopy}>
+                        {copied ? (
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                        {copied ? "Copied" : "Copy Brief"}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setResult(null)}>
+                        Submit Another Enquiry
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <form
@@ -229,12 +275,14 @@ export function InvestorSection() {
                         </label>
                         <select
                           {...form.register("enquiryFocus")}
-                          className="flex h-11 w-full rounded-xl border border-border-warm bg-white px-3.5 text-sm text-espresso"
+                          className="flex w-full rounded-xl border border-border-warm bg-white px-3.5 py-2.5 text-sm leading-6 text-espresso"
                         >
-                          <option>Venture Capital / Institutional Investment</option>
+                          <option>
+                            Venture Capital / Institutional Investment
+                          </option>
                           <option>Angel Investment</option>
                           <option>Strategic Corporate Partnership</option>
-                          <option>Company Profile & Fact Sheet Request</option>
+                          <option>Company Profile &amp; Fact Sheet Request</option>
                         </select>
                       </div>
                     </div>
@@ -254,22 +302,9 @@ export function InvestorSection() {
                       )}
                     </div>
 
-                    {error && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>{error}</span>
-                      </div>
-                    )}
-
-                    <Button
-                      type="submit"
-                      size="lg"
-                      disabled={form.formState.isSubmitting}
-                    >
+                    <Button type="submit" size="lg">
                       <Send className="h-4 w-4" />
-                      {form.formState.isSubmitting
-                        ? "Submitting..."
-                        : "Submit Investor Enquiry"}
+                      Prepare Investor Enquiry
                     </Button>
                   </form>
                 )}

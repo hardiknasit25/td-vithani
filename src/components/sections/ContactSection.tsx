@@ -3,7 +3,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
-  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
@@ -14,7 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import { useSiteData } from "@/context/SiteDataContext";
-import { apiRequest } from "@/lib/api";
+import { buildMailtoUrl, generateClientReference } from "@/lib/submission";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,8 +45,12 @@ export function ContactSection() {
   const { data } = useSiteData();
   const { contact } = data.companySettings;
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
-  const [referenceId, setReferenceId] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [result, setResult] = React.useState<{
+    referenceId: string;
+    targetEmail: string;
+    summary: string;
+    mailtoHref: string;
+  } | null>(null);
 
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactSchema),
@@ -61,7 +64,7 @@ export function ContactSection() {
     },
   });
 
-  const copyEmail = async (value: string, key: string) => {
+  const copyText = async (value: string, key: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
@@ -71,21 +74,39 @@ export function ContactSection() {
     }
   };
 
-  const onSubmit = async (values: ContactFormValues) => {
-    setError(null);
-    try {
-      const res = await apiRequest<{ referenceId: string }>(
-        "/api/enquiries/contact",
-        {
-          method: "POST",
-          body: JSON.stringify(values),
-        }
-      );
-      setReferenceId(res.referenceId);
-      form.reset();
-    } catch (err) {
-      setError((err as Error).message);
+  const resolveRecipient = (category: string) => {
+    if (category === "Seller Registration") return contact.sellerEmail;
+    if (
+      category === "Distribution & Wholesale" ||
+      category === "Business Partnership"
+    ) {
+      return contact.partnershipEmail;
     }
+    if (category === "Investor Relations") return contact.investorEmail;
+    return contact.generalEmail;
+  };
+
+  const onSubmit = (values: ContactFormValues) => {
+    const referenceId = generateClientReference("TDV-CON");
+    const targetEmail = resolveRecipient(values.category);
+    const summary = [
+      `Reference: ${referenceId}`,
+      `Enquiry Category: ${values.category}`,
+      `Name: ${values.fullName}`,
+      `Email: ${values.email}`,
+      `Phone: ${values.phone || "N/A"}`,
+      `Organization: ${values.organization || "N/A"}`,
+      `Message: ${values.message}`,
+    ].join("\n");
+
+    const mailtoHref = buildMailtoUrl(
+      targetEmail,
+      `[TD Vithani Contact] ${values.category} — ${referenceId}`,
+      summary
+    );
+
+    setResult({ referenceId, targetEmail, summary, mailtoHref });
+    form.reset();
   };
 
   return (
@@ -153,7 +174,7 @@ export function ContactSection() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => copyEmail(item.email, item.key)}
+                      onClick={() => copyText(item.email, item.key)}
                       className="h-8 w-8 rounded-lg border border-border-warm bg-white flex items-center justify-center text-taupe hover:text-espresso cursor-pointer shrink-0"
                       title="Copy email"
                     >
@@ -203,25 +224,49 @@ export function ContactSection() {
           <div className="lg:col-span-7">
             <Card className="bg-white border-border-warm shadow-md">
               <CardContent className="p-6 sm:p-9">
-                {referenceId ? (
-                  <div className="py-8 space-y-4">
+                {result ? (
+                  <div className="py-6 space-y-4">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
-                    <Badge variant="bronze">Reference: {referenceId}</Badge>
+                    <Badge variant="bronze">
+                      Reference: {result.referenceId}
+                    </Badge>
                     <h3 className="font-serif text-2xl font-semibold text-espresso">
-                      Message Received
+                      Message Prepared
                     </h3>
                     <p className="text-sm text-taupe">
-                      Thank you for contacting {data.companySettings.company.name}.
-                      Our team will review your message and get back to you.
+                      Send directly via email to{" "}
+                      <span className="font-medium text-espresso">
+                        {result.targetEmail}
+                      </span>{" "}
+                      or copy your message below.
                     </p>
-                    <Button
-                      variant="outline"
-                      onClick={() => setReferenceId(null)}
-                    >
-                      Send Another Message
-                    </Button>
+                    <pre className="rounded-2xl border border-border-warm bg-ivory p-4 text-xs text-espresso whitespace-pre-wrap font-sans leading-relaxed">
+                      {result.summary}
+                    </pre>
+                    <div className="flex flex-wrap gap-3">
+                      <Button asChild>
+                        <a href={result.mailtoHref}>
+                          <Send className="h-4 w-4" />
+                          Send via Email App
+                        </a>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => copyText(result.summary, "summary")}
+                      >
+                        {copiedKey === "summary" ? (
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                        {copiedKey === "summary" ? "Copied" : "Copy Message"}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setResult(null)}>
+                        Send Another Message
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <form
@@ -274,7 +319,7 @@ export function ContactSection() {
                         </label>
                         <select
                           {...form.register("category")}
-                          className="flex h-11 w-full rounded-xl border border-border-warm bg-white px-3.5 text-sm text-espresso"
+                          className="flex w-full rounded-xl border border-border-warm bg-white px-3.5 py-2.5 text-sm leading-6 text-espresso"
                         >
                           {CONTACT_CATEGORIES.map((cat) => (
                             <option key={cat}>{cat}</option>
@@ -318,22 +363,9 @@ export function ContactSection() {
                       )}
                     </div>
 
-                    {error && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>{error}</span>
-                      </div>
-                    )}
-
-                    <Button
-                      type="submit"
-                      size="lg"
-                      disabled={form.formState.isSubmitting}
-                    >
+                    <Button type="submit" size="lg">
                       <Send className="h-4 w-4" />
-                      {form.formState.isSubmitting
-                        ? "Sending..."
-                        : "Send Message"}
+                      Prepare Message
                     </Button>
                   </form>
                 )}

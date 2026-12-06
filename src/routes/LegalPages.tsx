@@ -111,11 +111,10 @@ export function SellerTermsPage() {
 
 export function CookiePolicyPage() {
   return (
-    <LegalShell title="Cookie Policy" badge="Cookies & Sessions">
+    <LegalShell title="Cookie Policy" badge="Cookies & Privacy">
       <p>
-        This website uses strictly necessary session cookies for administrative
-        authentication on protected `/admin` routes and avoids unnecessary
-        third-party advertising trackers.
+        This corporate showcase website operates as a static frontend and avoids
+        unnecessary third-party advertising trackers or marketing cookies.
       </p>
     </LegalShell>
   );
