@@ -1,0 +1,259 @@
+import * as React from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { AlertCircle, CheckCircle2, Handshake, Send } from "lucide-react";
+import { PARTNER_TYPES } from "@/config/company";
+import { apiRequest } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { EditorialReveal } from "@/components/motion/MotionPrimitives";
+
+const partnerSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name is required"),
+  companyName: z.string().trim().min(2, "Company name is required"),
+  email: z.string().trim().email("Valid email is required"),
+  phone: z.string().trim().optional(),
+  partnerType: z.string().min(2),
+  cityRegion: z.string().trim().optional(),
+  message: z.string().trim().min(5, "Please share brief details"),
+});
+
+type PartnerFormValues = z.infer<typeof partnerSchema>;
+
+export function PartnerSection() {
+  const [referenceId, setReferenceId] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const form = useForm<PartnerFormValues>({
+    resolver: zodResolver(partnerSchema),
+    defaultValues: {
+      fullName: "",
+      companyName: "",
+      email: "",
+      phone: "",
+      partnerType: "Distributor",
+      cityRegion: "",
+      message: "",
+    },
+  });
+
+  const onSubmit = async (values: PartnerFormValues) => {
+    setError(null);
+    try {
+      const res = await apiRequest<{ referenceId: string }>(
+        "/api/enquiries/business",
+        {
+          method: "POST",
+          body: JSON.stringify(values),
+        }
+      );
+      setReferenceId(res.referenceId);
+      form.reset();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <section className="py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-14">
+        <EditorialReveal>
+          <div className="max-w-3xl space-y-4">
+            <Badge variant="bronze">
+              <Handshake className="h-3.5 w-3.5" />
+              Wholesale, Distribution & Corporate Alliances
+            </Badge>
+            <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-espresso leading-tight">
+              Business Partnerships
+            </h1>
+            <p className="text-base sm:text-lg text-taupe leading-relaxed">
+              Separate from open individual seller registration, this channel is
+              for regional distributors, wholesale partners, retail chains,
+              corporate buyers, and strategic alliances seeking commercial
+              collaboration with TD Vithani.
+            </p>
+          </div>
+        </EditorialReveal>
+
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-5 space-y-4">
+            {PARTNER_TYPES.map((pt, idx) => (
+              <Card key={pt.title} className="bg-ivory-dark/55 border-border-warm">
+                <CardContent className="p-6 space-y-1.5">
+                  <span className="text-xs font-mono text-bronze">
+                    0{idx + 1}
+                  </span>
+                  <h2 className="font-serif text-2xl font-semibold text-espresso">
+                    {pt.title}
+                  </h2>
+                  <p className="text-sm text-taupe leading-relaxed">
+                    {pt.description}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <div className="lg:col-span-7">
+            <Card className="bg-white border-border-warm shadow-md">
+              <CardContent className="p-6 sm:p-9">
+                {referenceId ? (
+                  <div className="py-8 space-y-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                      <CheckCircle2 className="h-6 w-6" />
+                    </div>
+                    <Badge variant="bronze">Reference: {referenceId}</Badge>
+                    <h3 className="font-serif text-2xl font-semibold text-espresso">
+                      Business Partnership Enquiry Submitted
+                    </h3>
+                    <p className="text-sm text-taupe">
+                      Our business development team has received your enquiry
+                      and will reach out to discuss partnership requirements.
+                    </p>
+                    <Button
+                      variant="outline"
+                      onClick={() => setReferenceId(null)}
+                    >
+                      Send Another Enquiry
+                    </Button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="space-y-5"
+                  >
+                    <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-espresso">
+                      Distribution & Wholesale Enquiry Form
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-espresso">
+                          Full Name *
+                        </label>
+                        <Input
+                          {...form.register("fullName")}
+                          placeholder="Contact person name"
+                        />
+                        {form.formState.errors.fullName && (
+                          <p className="text-xs text-red-600">
+                            {form.formState.errors.fullName.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-espresso">
+                          Company / Organization Name *
+                        </label>
+                        <Input
+                          {...form.register("companyName")}
+                          placeholder="Registered business name"
+                        />
+                        {form.formState.errors.companyName && (
+                          <p className="text-xs text-red-600">
+                            {form.formState.errors.companyName.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-espresso">
+                          Business Email *
+                        </label>
+                        <Input
+                          type="email"
+                          {...form.register("email")}
+                          placeholder="partner@company.com"
+                        />
+                        {form.formState.errors.email && (
+                          <p className="text-xs text-red-600">
+                            {form.formState.errors.email.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-espresso">
+                          Phone / WhatsApp
+                        </label>
+                        <Input
+                          {...form.register("phone")}
+                          placeholder="Contact number"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-espresso">
+                          Partnership Category *
+                        </label>
+                        <select
+                          {...form.register("partnerType")}
+                          className="flex h-11 w-full rounded-xl border border-border-warm bg-white px-3.5 text-sm text-espresso"
+                        >
+                          <option>Distributor</option>
+                          <option>Wholesale Partner</option>
+                          <option>Retail Chain</option>
+                          <option>Corporate Buyer</option>
+                          <option>Marketplace Partner</option>
+                          <option>Strategic Collaboration</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-espresso">
+                          City / Operating Region
+                        </label>
+                        <Input
+                          {...form.register("cityRegion")}
+                          placeholder="City, state, or territory"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-espresso">
+                        Partnership Proposal / Enquiry Details *
+                      </label>
+                      <Textarea
+                        {...form.register("message")}
+                        placeholder="Describe your distribution network, retail footprint, or commercial enquiry..."
+                      />
+                      {form.formState.errors.message && (
+                        <p className="text-xs text-red-600">
+                          {form.formState.errors.message.message}
+                        </p>
+                      )}
+                    </div>
+
+                    {error && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-center gap-2 text-xs text-red-800">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{error}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={form.formState.isSubmitting}
+                    >
+                      <Send className="h-4 w-4" />
+                      {form.formState.isSubmitting
+                        ? "Submitting..."
+                        : "Submit Partnership Enquiry"}
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

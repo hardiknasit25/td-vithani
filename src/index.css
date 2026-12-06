@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  --color-ivory: #faf7f2;
+  --color-ivory-dark: #f2ebe1;
+  --color-sand: #e8ded0;
+  --color-espresso: #1e1815;
+  --color-espresso-soft: #312823;
+  --color-taupe: #6b5f57;
+  --color-bronze: #9e6343;
+  --color-bronze-light: #c48b65;
+  --color-champagne: #d8be9e;
+  --color-border-warm: #e4d9cb;
+}
+
+@layer base {
+  :root {
+    --background: 37 44% 97%;
+    --foreground: 20 18% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 20 18% 10%;
+    --popover: 37 44% 97%;
+    --popover-foreground: 20 18% 10%;
+    --primary: 20 18% 10%;
+    --primary-foreground: 37 44% 97%;
+    --secondary: 34 33% 92%;
+    --secondary-foreground: 20 18% 10%;
+    --muted: 34 25% 91%;
+    --muted-foreground: 24 10% 38%;
+    --accent: 21 41% 44%;
+    --accent-foreground: 37 44% 97%;
+    --border: 33 27% 85%;
+    --input: 33 27% 85%;
+    --ring: 21 41% 44%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    border-color: var(--color-border-warm);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-ivory);
+    color: var(--color-espresso);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background-color: var(--color-ivory);
+    color: var(--color-espresso);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-serif);
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  nav {
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: rgba(158, 99, 67, 0.2);
+    color: #1e1815;
+  }
+}
+
+/* Custom editorial scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #faf7f2;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d5c5b3;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9e6343;
+}
+
+/* Subtle paper grain overlay */
+.editorial-grain {
+  background-image: radial-gradient(rgba(30, 24, 21, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+}
